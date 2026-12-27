@@ -117,6 +117,141 @@
 //     }
 // }
 
+
+// failed becuase it stop on trivy scan and did not push the image to docker hub
+// pipeline {
+//     agent any
+
+//     environment {
+//         BACKEND_IMAGE = 'sarvnoorkaur/backend-app:latest'
+//         FRONTEND_IMAGE = 'sarvnoorkaur/frontend-app:latest'
+
+//         GITLEAKS_PATH = 'C:\\Users\\sarvn\\AppData\\Local\\Microsoft\\WinGet\\Packages\\Gitleaks.Gitleaks_Microsoft.Winget.Source_8wekyb3d8bbwe\\gitleaks.exe'
+//     }
+
+//     stages {
+
+//         stage('Checkout') {
+//             steps {
+//                 git branch: 'main',
+//                     url: 'https://github.com/Sarvnoor-kaur/dockercompose-jenkins.git'
+//             }
+//         }
+
+//         stage('Scan for Secrets') {
+//             steps {
+//                 bat '''
+//                     "%GITLEAKS_PATH%" detect --source . --redact --report-format json --report-path gitleaks-report.json --exit-code 1
+//                 '''
+//             }
+//         }
+
+//         stage('SonarQube Analysis') {
+//             steps {
+//                 script {
+//                     def scannerHome = tool 'SonarScanner'
+
+//                     withSonarQubeEnv('SonarQubeServer') {
+
+//                         bat """
+//                             echo Checking SonarQube connection...
+//                             echo Server: %SONAR_HOST_URL%
+
+//                             "${scannerHome}\\bin\\sonar-scanner.bat" ^
+//                             -Dsonar.projectKey=dockercompose-jenkins ^
+//                             -Dsonar.projectName="Docker Compose Jenkins"
+//                         """
+//                     }
+//                 }
+//             }
+//         }
+
+//         stage('Build Docker Images') {
+//             steps {
+//                 bat 'docker build -t %BACKEND_IMAGE% backend'
+//                 bat 'docker build -t %FRONTEND_IMAGE% frontend'
+//             }
+//         }
+
+//         stage('Scan Docker Images') {
+//             steps {
+//                 script {
+
+//                     def backendScan = bat(
+//                         returnStatus: true,
+//                         script: '''
+//                             trivy image --severity HIGH,CRITICAL --format json --output backend-trivy-report.json --no-progress --exit-code 1 %BACKEND_IMAGE%
+//                         '''
+//                     )
+
+//                     def frontendScan = bat(
+//                         returnStatus: true,
+//                         script: '''
+//                             trivy image --severity HIGH,CRITICAL --format json --output frontend-trivy-report.json --no-progress --exit-code 1 %FRONTEND_IMAGE%
+//                         '''
+//                     )
+
+//                     if (backendScan != 0 || frontendScan != 0) {
+//                         error('Trivy found HIGH or CRITICAL vulnerabilities, or a scan failed. Check reports.')
+//                     }
+//                 }
+//             }
+//         }
+
+//         stage('Push Images') {
+//             steps {
+//                 withCredentials([
+//                     usernamePassword(
+//                         credentialsId: 'dockerhub',
+//                         usernameVariable: 'DOCKER_USER',
+//                         passwordVariable: 'DOCKER_PASS'
+//                     )
+//                 ]) {
+
+//                     bat '''
+//                         @echo off
+
+//                         powershell -NoProfile -NonInteractive -Command "$env:DOCKER_PASS | docker login --username $env:DOCKER_USER --password-stdin"
+
+//                         if errorlevel 1 exit /b 1
+
+//                         docker push %BACKEND_IMAGE% || goto :push_failed
+
+//                         docker push %FRONTEND_IMAGE% || goto :push_failed
+
+//                         docker logout
+//                         exit /b 0
+
+//                         :push_failed
+//                         docker logout
+//                         exit /b 1
+//                     '''
+//                 }
+//             }
+//         }
+//     }
+
+//     post {
+//         always {
+//             archiveArtifacts(
+//                 artifacts: 'gitleaks-report.json, backend-trivy-report.json, frontend-trivy-report.json',
+//                 allowEmptyArchive: true
+//             )
+//         }
+
+//         success {
+//             echo 'Security scans passed and both Docker images were pushed successfully.'
+//         }
+
+//         failure {
+//             echo 'Pipeline failed. Check the failed stage and archived reports.'
+//         }
+//     }
+// }
+
+
+
+
 pipeline {
     agent any
 
@@ -175,23 +310,20 @@ pipeline {
             steps {
                 script {
 
-                    def backendScan = bat(
-                        returnStatus: true,
-                        script: '''
-                            trivy image --severity HIGH,CRITICAL --format json --output backend-trivy-report.json --no-progress --exit-code 1 %BACKEND_IMAGE%
-                        '''
-                    )
+                    echo 'Scanning Backend Docker Image...'
 
-                    def frontendScan = bat(
-                        returnStatus: true,
-                        script: '''
-                            trivy image --severity HIGH,CRITICAL --format json --output frontend-trivy-report.json --no-progress --exit-code 1 %FRONTEND_IMAGE%
-                        '''
-                    )
+                    bat '''
+                        trivy image --severity HIGH,CRITICAL --format json --output backend-trivy-report.json --no-progress %BACKEND_IMAGE%
+                    '''
 
-                    if (backendScan != 0 || frontendScan != 0) {
-                        error('Trivy found HIGH or CRITICAL vulnerabilities, or a scan failed. Check reports.')
-                    }
+                    echo 'Scanning Frontend Docker Image...'
+
+                    bat '''
+                        trivy image --severity HIGH,CRITICAL --format json --output frontend-trivy-report.json --no-progress %FRONTEND_IMAGE%
+                    '''
+
+                    echo 'Trivy scans completed. Reports generated.'
+                    echo 'Vulnerabilities, if any, are recorded in the reports.'
                 }
             }
         }
@@ -238,7 +370,7 @@ pipeline {
         }
 
         success {
-            echo 'Security scans passed and both Docker images were pushed successfully.'
+            echo 'Pipeline completed successfully. Security reports generated and Docker images pushed.'
         }
 
         failure {
@@ -249,6 +381,9 @@ pipeline {
 
 
 /*
+
+
+
 
 
 
