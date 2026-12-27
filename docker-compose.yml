@@ -9,6 +9,11 @@ services:
     ports:
       - "5000:5000"
 
+    networks:
+      app-network:
+        aliases:
+          - backend-container
+
   frontend:
     image: sarvnoorkaur/frontend-app:latest
     container_name: frontend
@@ -16,12 +21,16 @@ services:
     ports:
       - "3000:3000"
 
+    networks:
+      - app-network
+
     depends_on:
 
       - backend
 
-
-
+networks:
+  app-network:
+    driver: bridge
 
 
 # version: "3.8"
