@@ -449,12 +449,14 @@
 // easy code with running containers
 
 
+
 pipeline {
     agent any
 
     environment {
         BACKEND_IMAGE = 'sarvnoorkaur/backend-app:latest'
         FRONTEND_IMAGE = 'sarvnoorkaur/frontend-app:latest'
+
         GITLEAKS_PATH = 'C:\\Users\\sarvn\\AppData\\Local\\Microsoft\\WinGet\\Packages\\Gitleaks.Gitleaks_Microsoft.Winget.Source_8wekyb3d8bbwe\\gitleaks.exe'
     }
 
@@ -469,14 +471,22 @@ pipeline {
 
         stage('Gitleaks Scan') {
             steps {
-                bat '"%GITLEAKS_PATH%" --source . --report-format json --report-path gitleaks-report.json --exit-code 1'
+                bat '''
+                    "%GITLEAKS_PATH%" git . --report-format json --report-path gitleaks-report.json --redact --exit-code 1
+                '''
             }
         }
 
         stage('SonarQube Analysis') {
             steps {
-                withSonarQubeEnv('SonarQubeServer') {
-                    bat 'sonar-scanner -Dsonar.projectKey=dockercompose-jenkins'
+                script {
+                    def scannerHome = tool 'SonarScanner'
+
+                    withSonarQubeEnv('SonarQubeServer') {
+                        bat """
+                            "${scannerHome}\\bin\\sonar-scanner.bat" -Dsonar.projectKey=dockercompose-jenkins
+                        """
+                    }
                 }
             }
         }
@@ -490,8 +500,8 @@ pipeline {
 
         stage('Trivy Scan') {
             steps {
-                bat '"%TRIVY_PATH%" image --severity HIGH,CRITICAL --format json -o backend-report.json %BACKEND_IMAGE%'
-                bat '"%TRIVY_PATH%" image --severity HIGH,CRITICAL --format json -o frontend-report.json %FRONTEND_IMAGE%'
+                bat 'trivy image --severity HIGH,CRITICAL --format json -o backend-report.json %BACKEND_IMAGE%'
+                bat 'trivy image --severity HIGH,CRITICAL --format json -o frontend-report.json %FRONTEND_IMAGE%'
             }
         }
 
@@ -517,8 +527,17 @@ pipeline {
         always {
             archiveArtifacts artifacts: '*.json', allowEmptyArchive: true
         }
+
+        success {
+            echo 'Pipeline completed successfully!'
+        }
+
+        failure {
+            echo 'Pipeline failed. Check the failed stage.'
+        }
     }
 }
+
 
 
 
