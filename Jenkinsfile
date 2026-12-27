@@ -250,6 +250,203 @@
 // }
 
 
+// tough code
+
+// pipeline {
+//     agent any
+
+//     environment {
+//         BACKEND_IMAGE = 'sarvnoorkaur/backend-app:latest'
+//         FRONTEND_IMAGE = 'sarvnoorkaur/frontend-app:latest'
+
+//         GITLEAKS_PATH = 'C:\\Users\\sarvn\\AppData\\Local\\Microsoft\\WinGet\\Packages\\Gitleaks.Gitleaks_Microsoft.Winget.Source_8wekyb3d8bbwe\\gitleaks.exe'
+//     }
+
+//     stages {
+
+//         stage('Checkout') {
+//             steps {
+//                 git branch: 'main',
+//                     url: 'https://github.com/Sarvnoor-kaur/dockercompose-jenkins.git'
+//             }
+//         }
+
+//         stage('Scan for Secrets') {
+//             steps {
+//                 bat '''
+//                     "%GITLEAKS_PATH%" detect --source . --redact --report-format json --report-path gitleaks-report.json --exit-code 1
+//                 '''
+//             }
+//         }
+
+//         stage('SonarQube Analysis') {
+//             steps {
+//                 script {
+//                     def scannerHome = tool 'SonarScanner'
+
+//                     withSonarQubeEnv('SonarQubeServer') {
+
+//                         bat """
+//                             echo Checking SonarQube connection...
+//                             echo Server: %SONAR_HOST_URL%
+
+//                             "${scannerHome}\\bin\\sonar-scanner.bat" ^
+//                             -Dsonar.projectKey=dockercompose-jenkins ^
+//                             -Dsonar.projectName="Docker Compose Jenkins"
+//                         """
+//                     }
+//                 }
+//             }
+//         }
+
+//         stage('Build Docker Images') {
+//             steps {
+//                 bat 'docker build -t %BACKEND_IMAGE% backend'
+//                 bat 'docker build -t %FRONTEND_IMAGE% frontend'
+//             }
+//         }
+
+//         stage('Scan Docker Images') {
+//             steps {
+//                 script {
+
+//                     echo 'Scanning Backend Docker Image...'
+
+//                     bat '''
+//                         trivy image --severity HIGH,CRITICAL --format json --output backend-trivy-report.json --no-progress %BACKEND_IMAGE%
+//                     '''
+
+//                     echo 'Scanning Frontend Docker Image...'
+
+//                     bat '''
+//                         trivy image --severity HIGH,CRITICAL --format json --output frontend-trivy-report.json --no-progress %FRONTEND_IMAGE%
+//                     '''
+
+//                     echo 'Trivy scans completed. Reports generated.'
+//                     echo 'Vulnerabilities, if any, are recorded in the reports.'
+//                 }
+//             }
+//         }
+
+//         stage('Push Images') {
+//             steps {
+//                 withCredentials([
+//                     usernamePassword(
+//                         credentialsId: 'dockerhub',
+//                         usernameVariable: 'DOCKER_USER',
+//                         passwordVariable: 'DOCKER_PASS'
+//                     )
+//                 ]) {
+
+//                     bat '''
+//                         @echo off
+
+//                         powershell -NoProfile -NonInteractive -Command "$env:DOCKER_PASS | docker login --username $env:DOCKER_USER --password-stdin"
+
+//                         if errorlevel 1 exit /b 1
+
+//                         docker push %BACKEND_IMAGE% || goto :push_failed
+
+//                         docker push %FRONTEND_IMAGE% || goto :push_failed
+
+//                         docker logout
+//                         exit /b 0
+
+//                         :push_failed
+//                         docker logout
+//                         exit /b 1
+//                     '''
+//                 }
+//             }
+//         }
+//     }
+
+//     post {
+//         always {
+//             archiveArtifacts(
+//                 artifacts: 'gitleaks-report.json, backend-trivy-report.json, frontend-trivy-report.json',
+//                 allowEmptyArchive: true
+//             )
+//         }
+
+//         success {
+//             echo 'Pipeline completed successfully. Security reports generated and Docker images pushed.'
+//         }
+
+//         failure {
+//             echo 'Pipeline failed. Check the failed stage and archived reports.'
+//         }
+//     }
+// }
+
+
+
+// easy code
+
+// pipeline {
+//     agent any
+
+//     environment {
+//         BACKEND_IMAGE = 'sarvnoorkaur/backend-app:latest'
+//         FRONTEND_IMAGE = 'sarvnoorkaur/frontend-app:latest'
+//     }
+
+//     stages {
+
+//         stage('Checkout') {
+//             steps {
+//                 git branch: 'main',
+//                 url: 'https://github.com/Sarvnoor-kaur/dockercompose-jenkins.git'
+//             }
+//         }
+
+//         stage('Gitleaks Scan') {
+//             steps {
+//                 bat 'gitleaks detect --source . --report-format json --report-path gitleaks-report.json --exit-code 1'
+//             }
+//         }
+
+//         stage('SonarQube Analysis') {
+//             steps {
+//                 withSonarQubeEnv('SonarQubeServer') {
+//                     bat 'sonar-scanner -Dsonar.projectKey=dockercompose-jenkins'
+//                 }
+//             }
+//         }
+
+//         stage('Build Images') {
+//             steps {
+//                 bat 'docker build -t %BACKEND_IMAGE% backend'
+//                 bat 'docker build -t %FRONTEND_IMAGE% frontend'
+//             }
+//         }
+
+//         stage('Trivy Scan') {
+//             steps {
+//                 bat 'trivy image --severity HIGH,CRITICAL --format json -o backend-report.json %BACKEND_IMAGE%'
+//                 bat 'trivy image --severity HIGH,CRITICAL --format json -o frontend-report.json %FRONTEND_IMAGE%'
+//             }
+//         }
+
+//         stage('Push Images') {
+//             steps {
+//                 bat 'docker push %BACKEND_IMAGE%'
+//                 bat 'docker push %FRONTEND_IMAGE%'
+//             }
+//         }
+//     }
+
+//     post {
+//         always {
+//             archiveArtifacts artifacts: '*.json', allowEmptyArchive: true
+//         }
+//     }
+// }
+
+
+
+
+// easy code with running containers
 
 
 pipeline {
@@ -258,8 +455,6 @@ pipeline {
     environment {
         BACKEND_IMAGE = 'sarvnoorkaur/backend-app:latest'
         FRONTEND_IMAGE = 'sarvnoorkaur/frontend-app:latest'
-
-        GITLEAKS_PATH = 'C:\\Users\\sarvn\\AppData\\Local\\Microsoft\\WinGet\\Packages\\Gitleaks.Gitleaks_Microsoft.Winget.Source_8wekyb3d8bbwe\\gitleaks.exe'
     }
 
     stages {
@@ -267,117 +462,63 @@ pipeline {
         stage('Checkout') {
             steps {
                 git branch: 'main',
-                    url: 'https://github.com/Sarvnoor-kaur/dockercompose-jenkins.git'
+                url: 'https://github.com/Sarvnoor-kaur/dockercompose-jenkins.git'
             }
         }
 
-        stage('Scan for Secrets') {
+        stage('Gitleaks Scan') {
             steps {
-                bat '''
-                    "%GITLEAKS_PATH%" detect --source . --redact --report-format json --report-path gitleaks-report.json --exit-code 1
-                '''
+                bat 'gitleaks detect --source . --report-format json --report-path gitleaks-report.json --exit-code 1'
             }
         }
 
         stage('SonarQube Analysis') {
             steps {
-                script {
-                    def scannerHome = tool 'SonarScanner'
-
-                    withSonarQubeEnv('SonarQubeServer') {
-
-                        bat """
-                            echo Checking SonarQube connection...
-                            echo Server: %SONAR_HOST_URL%
-
-                            "${scannerHome}\\bin\\sonar-scanner.bat" ^
-                            -Dsonar.projectKey=dockercompose-jenkins ^
-                            -Dsonar.projectName="Docker Compose Jenkins"
-                        """
-                    }
+                withSonarQubeEnv('SonarQubeServer') {
+                    bat 'sonar-scanner -Dsonar.projectKey=dockercompose-jenkins'
                 }
             }
         }
 
-        stage('Build Docker Images') {
+        stage('Build Images') {
             steps {
                 bat 'docker build -t %BACKEND_IMAGE% backend'
                 bat 'docker build -t %FRONTEND_IMAGE% frontend'
             }
         }
 
-        stage('Scan Docker Images') {
+        stage('Trivy Scan') {
             steps {
-                script {
-
-                    echo 'Scanning Backend Docker Image...'
-
-                    bat '''
-                        trivy image --severity HIGH,CRITICAL --format json --output backend-trivy-report.json --no-progress %BACKEND_IMAGE%
-                    '''
-
-                    echo 'Scanning Frontend Docker Image...'
-
-                    bat '''
-                        trivy image --severity HIGH,CRITICAL --format json --output frontend-trivy-report.json --no-progress %FRONTEND_IMAGE%
-                    '''
-
-                    echo 'Trivy scans completed. Reports generated.'
-                    echo 'Vulnerabilities, if any, are recorded in the reports.'
-                }
+                bat 'trivy image --severity HIGH,CRITICAL --format json -o backend-report.json %BACKEND_IMAGE%'
+                bat 'trivy image --severity HIGH,CRITICAL --format json -o frontend-report.json %FRONTEND_IMAGE%'
             }
         }
 
         stage('Push Images') {
             steps {
-                withCredentials([
-                    usernamePassword(
-                        credentialsId: 'dockerhub',
-                        usernameVariable: 'DOCKER_USER',
-                        passwordVariable: 'DOCKER_PASS'
-                    )
-                ]) {
+                bat 'docker push %BACKEND_IMAGE%'
+                bat 'docker push %FRONTEND_IMAGE%'
+            }
+        }
 
-                    bat '''
-                        @echo off
+        stage('Deploy Containers') {
+            steps {
+                bat 'docker rm -f backend-container 2>NUL'
+                bat 'docker rm -f frontend-container 2>NUL'
 
-                        powershell -NoProfile -NonInteractive -Command "$env:DOCKER_PASS | docker login --username $env:DOCKER_USER --password-stdin"
-
-                        if errorlevel 1 exit /b 1
-
-                        docker push %BACKEND_IMAGE% || goto :push_failed
-
-                        docker push %FRONTEND_IMAGE% || goto :push_failed
-
-                        docker logout
-                        exit /b 0
-
-                        :push_failed
-                        docker logout
-                        exit /b 1
-                    '''
-                }
+                bat 'docker run -d --name backend-container -p 5000:5000 %BACKEND_IMAGE%'
+                bat 'docker run -d --name frontend-container -p 3000:3000 %FRONTEND_IMAGE%'
             }
         }
     }
 
     post {
         always {
-            archiveArtifacts(
-                artifacts: 'gitleaks-report.json, backend-trivy-report.json, frontend-trivy-report.json',
-                allowEmptyArchive: true
-            )
-        }
-
-        success {
-            echo 'Pipeline completed successfully. Security reports generated and Docker images pushed.'
-        }
-
-        failure {
-            echo 'Pipeline failed. Check the failed stage and archived reports.'
+            archiveArtifacts artifacts: '*.json', allowEmptyArchive: true
         }
     }
 }
+
 
 
 /*
