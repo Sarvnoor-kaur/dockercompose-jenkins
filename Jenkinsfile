@@ -450,7 +450,6 @@
 
 
 
-
 pipeline {
     agent any
 
@@ -472,14 +471,22 @@ pipeline {
 
         stage('Gitleaks Scan') {
             steps {
-                bat '"%GITLEAKS_PATH%" git . --report-format json --report-path gitleaks-report.json --redact --exit-code 1'
+                bat '''
+                    "%GITLEAKS_PATH%" git . --report-format json --report-path gitleaks-report.json --redact --exit-code 1
+                '''
             }
         }
 
         stage('SonarQube Analysis') {
             steps {
-                withSonarQubeEnv('SonarQubeServer') {
-                    bat 'sonar-scanner -Dsonar.projectKey=dockercompose-jenkins'
+                script {
+                    def scannerHome = tool 'SonarScanner'
+
+                    withSonarQubeEnv('SonarQubeServer') {
+                        bat """
+                            "${scannerHome}\\bin\\sonar-scanner.bat" -Dsonar.projectKey=dockercompose-jenkins
+                        """
+                    }
                 }
             }
         }
@@ -532,15 +539,14 @@ pipeline {
         }
 
         success {
-            echo 'Application deployed successfully!'
+            echo 'Pipeline completed successfully!'
         }
 
         failure {
-            echo 'Pipeline failed. Check console output.'
+            echo 'Pipeline failed. Check the failed stage.'
         }
     }
 }
-
 
 
 
