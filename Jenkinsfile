@@ -450,6 +450,7 @@
 
 
 
+
 pipeline {
     agent any
 
@@ -471,22 +472,14 @@ pipeline {
 
         stage('Gitleaks Scan') {
             steps {
-                bat '''
-                    "%GITLEAKS_PATH%" git . --report-format json --report-path gitleaks-report.json --redact --exit-code 1
-                '''
+                bat '"%GITLEAKS_PATH%" git . --report-format json --report-path gitleaks-report.json --redact --exit-code 1'
             }
         }
 
         stage('SonarQube Analysis') {
             steps {
-                script {
-                    def scannerHome = tool 'SonarScanner'
-
-                    withSonarQubeEnv('SonarQubeServer') {
-                        bat """
-                            "${scannerHome}\\bin\\sonar-scanner.bat" -Dsonar.projectKey=dockercompose-jenkins
-                        """
-                    }
+                withSonarQubeEnv('SonarQubeServer') {
+                    bat 'sonar-scanner -Dsonar.projectKey=dockercompose-jenkins'
                 }
             }
         }
@@ -507,8 +500,18 @@ pipeline {
 
         stage('Push Images') {
             steps {
-                bat 'docker push %BACKEND_IMAGE%'
-                bat 'docker push %FRONTEND_IMAGE%'
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'dockerhub',
+                        usernameVariable: 'DOCKER_USER',
+                        passwordVariable: 'DOCKER_PASS'
+                    )
+                ]) {
+                    bat 'docker login -u %DOCKER_USER% -p %DOCKER_PASS%'
+                    bat 'docker push %BACKEND_IMAGE%'
+                    bat 'docker push %FRONTEND_IMAGE%'
+                    bat 'docker logout'
+                }
             }
         }
 
@@ -529,14 +532,15 @@ pipeline {
         }
 
         success {
-            echo 'Pipeline completed successfully!'
+            echo 'Application deployed successfully!'
         }
 
         failure {
-            echo 'Pipeline failed. Check the failed stage.'
+            echo 'Pipeline failed. Check console output.'
         }
     }
 }
+
 
 
 
