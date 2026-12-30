@@ -524,11 +524,8 @@ pipeline {
 
         stage('Deploy Containers') {
             steps {
-                bat 'docker rm -f backend-container 2>NUL'
-                bat 'docker rm -f frontend-container 2>NUL'
-
-                bat 'docker run -d --name backend-container -p 5000:5000 %BACKEND_IMAGE%'
-                bat 'docker run -d --name frontend-container -p 3000:3000 %FRONTEND_IMAGE%'
+                bat 'docker rm -f backend-container frontend-container 2>NUL || ver >NUL'
+                bat 'docker compose up -d --force-recreate'
             }
         }
     }
