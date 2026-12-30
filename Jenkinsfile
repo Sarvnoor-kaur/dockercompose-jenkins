@@ -450,6 +450,7 @@
 
 
 
+
 pipeline {
     agent any
 
@@ -462,13 +463,15 @@ pipeline {
 
     stages {
 
+        // 1. CHECKOUT
         stage('Checkout') {
             steps {
                 git branch: 'main',
-                url: 'https://github.com/Sarvnoor-kaur/dockercompose-jenkins.git'
+                    url: 'https://github.com/Sarvnoor-kaur/dockercompose-jenkins.git'
             }
         }
 
+        // 2. GITLEAKS SCAN
         stage('Gitleaks Scan') {
             steps {
                 bat '''
@@ -477,6 +480,7 @@ pipeline {
             }
         }
 
+        // 3. SONARQUBE ANALYSIS
         stage('SonarQube Analysis') {
             steps {
                 script {
@@ -484,13 +488,26 @@ pipeline {
 
                     withSonarQubeEnv('SonarQubeServer') {
                         bat """
-                            "${scannerHome}\\bin\\sonar-scanner.bat" -Dsonar.projectKey=dockercompose-jenkins
+                            "${scannerHome}\\bin\\sonar-scanner.bat" ^
+                            -Dsonar.projectKey=dockercompose-jenkins ^
+                            -Dsonar.sources=. ^
+                            -Dsonar.exclusions=**/node_modules/**,**/coverage/**,**/dist/**,**/build/**
                         """
                     }
                 }
             }
         }
 
+        // 4. SONAR QUALITY GATE
+        stage('SonarQube Quality Gate') {
+            steps {
+                timeout(time: 5, unit: 'MINUTES') {
+                    waitForQualityGate abortPipeline: true
+                }
+            }
+        }
+
+        // 5. BUILD DOCKER IMAGES
         stage('Build Images') {
             steps {
                 bat 'docker build -t %BACKEND_IMAGE% backend'
@@ -498,6 +515,7 @@ pipeline {
             }
         }
 
+        // 6. TRIVY SCAN
         stage('Trivy Scan') {
             steps {
                 bat 'trivy image --severity HIGH,CRITICAL --format json -o backend-report.json %BACKEND_IMAGE%'
@@ -505,6 +523,7 @@ pipeline {
             }
         }
 
+        // 7. PUSH TO DOCKER HUB
         stage('Push Images') {
             steps {
                 withCredentials([
@@ -514,33 +533,63 @@ pipeline {
                         passwordVariable: 'DOCKER_PASS'
                     )
                 ]) {
-                    bat 'docker login -u %DOCKER_USER% -p %DOCKER_PASS%'
-                    bat 'docker push %BACKEND_IMAGE%'
-                    bat 'docker push %FRONTEND_IMAGE%'
-                    bat 'docker logout'
+                    script {
+                        try {
+                            bat 'echo %DOCKER_PASS% | docker login -u %DOCKER_USER% --password-stdin'
+
+                            bat 'docker push %BACKEND_IMAGE%'
+                            bat 'docker push %FRONTEND_IMAGE%'
+                        }
+                        finally {
+                            bat 'docker logout'
+                        }
+                    }
                 }
             }
         }
 
+        // 8. DEPLOY USING DOCKER COMPOSE
         stage('Deploy Containers') {
             steps {
-                bat 'docker rm -f backend-container frontend-container 2>NUL || ver >NUL'
-                bat 'docker compose up -d --force-recreate'
+                script {
+                    // Stop existing Compose deployment
+                    bat 'docker compose down --remove-orphans'
+
+                    // Remove old containers with conflicting names
+                    bat(
+                        returnStatus: true,
+                        script: 'docker rm -f backend frontend backend-container frontend-container'
+                    )
+
+                    // Deploy updated containers
+                    bat 'docker compose up -d --force-recreate --pull never'
+                }
+            }
+        }
+
+        // 9. VERIFY DEPLOYMENT
+        stage('Verify Deployment') {
+            steps {
+                bat 'docker compose ps'
+                bat 'docker ps'
+                bat 'docker compose logs --tail=30'
             }
         }
     }
 
     post {
         always {
-            archiveArtifacts artifacts: '*.json', allowEmptyArchive: true
+            archiveArtifacts artifacts: '*.json',
+                allowEmptyArchive: true
         }
 
         success {
             echo 'Pipeline completed successfully!'
+            echo 'Docker images built, scanned, pushed and deployed.'
         }
 
         failure {
-            echo 'Pipeline failed. Check the failed stage.'
+            echo 'Pipeline failed. Check the failed stage and console output.'
         }
     }
 }
