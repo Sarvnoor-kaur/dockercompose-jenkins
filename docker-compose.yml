@@ -61,3 +61,15 @@ networks:
 
 #     depends_on:
 #       - backend
+
+
+
+
+
+
+
+
+# docker rm -f frontend-container backend-container
+# docker compose up -d
+# docker compose down
+# docker compose up -d --build
