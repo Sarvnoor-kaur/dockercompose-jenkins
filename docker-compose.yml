@@ -73,3 +73,22 @@ networks:
 # docker compose up -d
 # docker compose down
 # docker compose up -d --build
+
+
+
+
+
+# sudo docker ps -a
+  #sudo docker pull sarvnoorkaur/backend-app:latest
+  # sudo docker pull sarvnoorkaur/frontend-app:latest
+
+  # sudo docker network inspect app-network >/dev/null 2>&1 || sudo docker network create app-network
+  # sudo docker network ls
+  # sudo docker rm -f frontend-container backend-container 2>/dev/null || true
+  # sudo docker run -d --name backend-container \
+  # --network app-network --network-alias backend \
+  # sarvnoorkaur/backend-app:latest
+
+# sudo docker run -d --name frontend-container \
+  # --network app-network -p 3001:3000 \
+  # sarvnoorkaur/frontend-app:latest
